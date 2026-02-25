@@ -1,0 +1,150 @@
+•	/* Merged 12 individual CSV datasets into a single master table. */
+•	CREATE TABLE `nimble-net-488012-e8.CapstoneProjectCyclist.combined_2025_data` AS
+•	SELECT * FROM `nimble-net-488012-e8.CapstoneProjectCyclist.01_2025`
+•	UNION ALL
+•	SELECT * FROM `nimble-net-488012-e8.CapstoneProjectCyclist.02_2025`
+•	UNION ALL
+•	SELECT * FROM `nimble-net-488012-e8.CapstoneProjectCyclist.03_2025`
+•	UNION ALL
+•	SELECT * FROM `nimble-net-488012-e8.CapstoneProjectCyclist.04_2025`
+•	UNION ALL
+•	SELECT * FROM `nimble-net-488012-e8.CapstoneProjectCyclist.05_2025`
+•	UNION ALL
+•	SELECT * FROM `nimble-net-488012-e8.CapstoneProjectCyclist.06_2025`
+•	UNION ALL
+•	SELECT * FROM `nimble-net-488012-e8.CapstoneProjectCyclist.07_2025`
+•	UNION ALL
+•	SELECT * FROM `nimble-net-488012-e8.CapstoneProjectCyclist.08_2025`
+•	UNION ALL
+•	SELECT * FROM `nimble-net-488012-e8.CapstoneProjectCyclist.09_2025`
+•	UNION ALL
+•	SELECT * FROM `nimble-net-488012-e8.CapstoneProjectCyclist.10_2025`
+•	UNION ALL
+•	SELECT * FROM `nimble-net-488012-e8.CapstoneProjectCyclist.11_2025`
+•	UNION ALL
+•	SELECT * FROM `nimble-net-488012-e8.CapstoneProjectCyclist.12_2025`;
+
+
+•	/* Month-over-month count: Verified that all 12 months (January to December 2025) are present and contain a logical number of 	records corresponding to seasonal trends.*/
+•	CREATE TABLE `nimble-net-488012-e8.CapstoneProjectCyclist.
+•	SELECT 
+•	    EXTRACT(MONTH FROM started_at) AS month, 
+•	    COUNT(*) AS rides_per_month
+•	FROM `nimble-net-488012-e8.CapstoneProjectCyclist.combined_2025_data`
+•	GROUP BY month
+•	ORDER BY month;
+
+
+•	/* Create a cleaned version of the dataset by filtering out invalid trips
+•	   and adding calculated columns for deeper analysis. */
+•	CREATE TABLE `nimble-net-488012-e8.CapstoneProjectCyclist.cleaned_2025_data` AS
+•	SELECT 
+•	    ride_id,
+•	    rideable_type,
+•	    started_at,
+•	    ended_at,
+•	    /* Calculate trip duration in minutes for easier visualization */
+•	    ROUND(TIMESTAMP_DIFF(ended_at, started_at, SECOND) / 60, 2) AS ride_length,
+•	    /* Extract day of the week (1=Sunday, 7=Saturday) and month */
+•	    EXTRACT(DAYOFWEEK FROM started_at) AS day_of_week,
+•	    EXTRACT(MONTH FROM started_at) AS month,
+•	    start_station_name,
+•	    end_station_name,
+•	    member_casual
+•	FROM 
+•	    `nimble-net-488012-e8.CapstoneProjectCyclist.combined_2025_data`
+•	WHERE 
+•	    /* Remove trips shorter than 60 seconds (potential false starts) 
+•	       and longer than 24 hours (potential theft or system errors). */
+•	    TIMESTAMP_DIFF(ended_at, started_at, SECOND) >= 60 
+•	    AND TIMESTAMP_DIFF(ended_at, started_at, HOUR) < 24
+•	    /* Ensure only records with complete station information are used for geographic analysis */
+•	    AND start_station_name IS NOT NULL
+•	    AND end_station_name IS NOT NULL;
+
+
+•	/* Count the number of rides for each user type after cleaning.
+•	   This helps us understand the size of our final sample. */
+•	SELECT 
+•	    member_casual, 
+•	    COUNT(*) AS final_ride_count
+•	FROM `nimble-net-488012-e8.CapstoneProjectCyclist.cleaned_2025_data`
+•	GROUP BY member_casual;
+•	
+•	/* Count the number of rides for each user type before cleaning.
+•	   This helps us understand the size of our final sample. */
+•	   SELECT 
+•	    member_casual, 
+•	    COUNT(*) as total_rows
+•	FROM `nimble-net-488012-e8.CapstoneProjectCyclist.combined_2025_data`
+•	GROUP BY member_casual;
+
+
+•	/* Compare the average, maximum, and minimum ride duration between user types.
+•	   This reveals if casual riders take longer trips for leisure compared to members. */
+•	SELECT 
+•	    member_casual, 
+•	    AVG(ride_length) AS average_duration,
+•	    MAX(ride_length) AS max_duration,
+•	    MIN(ride_length) AS min_duration
+•	FROM `nimble-net-488012-e8.CapstoneProjectCyclist.cleaned_2025_data`
+•	GROUP BY member_casual;
+
+
+•	/* Calculate the total number of rides per day of the week for each user type.
+•	   Day 1 = Monday, Day 7 = Sunday. */
+•	SELECT 
+•	    member_casual, 
+•	    day_of_week, 
+•	    COUNT(*) AS total_rides
+•	FROM `nimble-net-488012-e8.CapstoneProjectCyclist.cleaned_2025_data`
+•	GROUP BY member_casual, day_of_week
+•	ORDER BY day_of_week;
+
+
+•	/* Count the number of rides for each user type after cleaning.
+•	   This helps us understand the size of our final sample. */
+•	SELECT 
+•	    member_casual, 
+•	    COUNT(*) AS final_ride_count
+•	FROM `nimble-net-488012-e8.CapstoneProjectCyclist.cleaned_2025_data`
+•	GROUP BY member_casual;
+
+
+•	/* Analyze the preference for bike types (electric vs. classic) among user groups. 
+•	   This can inform inventory management and marketing focus. */
+•	SELECT 
+•	    member_casual,
+•	    rideable_type,
+•	    COUNT(*) AS ride_count
+•	FROM `nimble-net-488012-e8.CapstoneProjectCyclist.cleaned_2025_data`
+•	GROUP BY member_casual, rideable_type
+•	ORDER BY member_casual, ride_count DESC;
+
+
+•	/* Identify the most popular routes (start to end station) for casual riders. 
+•	   This helps locate the best places for physical advertisements. */
+•	SELECT 
+•	    start_station_name, 
+•	    end_station_name,
+•	    COUNT(*) AS number_of_trips
+•	FROM `nimble-net-488012-e8.CapstoneProjectCyclist.cleaned_2025_data`
+•	WHERE member_casual = 'casual'
+•	GROUP BY start_station_name, end_station_name
+•	ORDER BY number_of_trips DESC
+•	LIMIT 10;
+•	/* Identify the most popular routes where the start and end stations are different.
+•	   This helps understand the flow of traffic between different city locations. */
+•	SELECT 
+•	    start_station_name, 
+•	    end_station_name,
+•	    COUNT(*) AS number_of_trips
+•	FROM `nimble-net-488012-e8.CapstoneProjectCyclist.cleaned_2025_data`
+•	WHERE 
+•	    member_casual = 'casual' 
+•	    /* Filter out trips that start and end at the same station */
+•	    AND start_station_name != end_station_name
+•	GROUP BY start_station_name, end_station_name
+•	ORDER BY number_of_trips DESC
+•	LIMIT 10;
+•	
